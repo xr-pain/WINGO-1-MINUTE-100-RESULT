@@ -1,46 +1,42 @@
-import requests
-import json
-import os
+import requests, json, os, time
 
-def update_results():
-    API_URL = "https://api.bdg88zf.com/api/webapi/GetGameIssue"
-    DATA_FILE = "history.json"
-    HTML_FILE = "index.html"
+def run():
+    url = "https://api.bdg88zf.com/api/webapi/GetGameIssue"
     
-    # API theke data ana
-    payload = {"typeid": 1, "pageno": 1, "pagesize": 10, "language": 0}
-    try:
-        response = requests.post(API_URL, json=payload)
-        new_data = response.json().get('data', {}).get('list', [])
-    except:
-        new_data = []
+    # Loop cholbe jate proti minute-e update hoy
+    for _ in range(25):  # Ekbar start hole eta 25 bar (25 minute) cholbe
+        try:
+            # API theke data ana
+            res = requests.post(url, json={"typeid":1,"pageno":1,"pagesize":10,"language":0}).json()
+            new_list = res.get('data', {}).get('list', [])
+            
+            # Puraton data load kora
+            data = []
+            if os.path.exists("history.json"):
+                with open("history.json", "r") as f: data = json.load(f)
 
-    # Puran data load kora
-    if os.path.exists(DATA_FILE):
-        with open(DATA_FILE, 'r') as f:
-            all_data = json.load(f)
-    else:
-        all_data = []
+            # Notun data jog kora (Duplicate check)
+            ids = {str(x.get('issueNumber')) for x in data}
+            changed = False
+            for i in new_list:
+                if str(i.get('issueNumber')) not in ids:
+                    data.insert(0, i)
+                    changed = True
 
-    # Notun data jog kora (Duplicate bad diye)
-    existing_ids = {str(x.get('issueNumber')) for x in all_data}
-    for item in new_data:
-        if str(item.get('issueNumber')) not in existing_ids:
-            all_data.insert(0, item)
+            if changed:
+                # Limit 100
+                data = data[:100]
+                with open("history.json", "w") as f: json.dump(data, f)
 
-    # Shudhu latest 100-ta rakha
-    all_data = all_data[:100]
+                # HTML update
+                rows = "".join([f"<tr><td>{x.get('issueNumber')}</td><td>{x.get('number')}</td><td>{x.get('colour')}</td></tr>" for x in data])
+                html = f"<html><head><meta charset='UTF-8'><style>table{{width:100%;border-collapse:collapse;}}td,th{{border:1px solid #ddd;padding:8px;text-align:center;}}th{{background:#007bff;color:white;}}</style></head><body><h2>Latest 100 Results</h2><table><tr><th>Issue</th><th>Number</th><th>Color</th></tr>{rows}</table></body></html>"
+                with open("index.html", "w", encoding="utf-8") as f: f.write(html)
+                print("Updated!")
 
-    # Database save kora
-    with open(DATA_FILE, 'w') as f:
-        json.dump(all_data, f)
+        except Exception as e:
+            print(f"Error: {e}")
 
-    # HTML toiri kora
-    rows = "".join([f"<tr><td>{x.get('issueNumber')}</td><td>{x.get('number')}</td><td>{x.get('colour')}</td></tr>" for x in all_data])
-    html_content = f"<html><body><h2>Latest 100 Results</h2><table border='1'><tr><th>Issue</th><th>Number</th><th>Color</th></tr>{rows}</table></body></html>"
-    
-    with open(HTML_FILE, "w", encoding="utf-8") as f:
-        f.write(html_content)
+        time.sleep(60) # ১ মিনিট অপেক্ষা করবে
 
-if __name__ == "__main__":
-    update_results()
+run()
