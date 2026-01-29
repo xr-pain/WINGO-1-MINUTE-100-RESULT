@@ -1,0 +1,31 @@
+name: AutoUpdate
+on:
+  schedule:
+    - cron: '*/30 * * * *' # Proti 30 min por por script start hobe
+  workflow_dispatch: # Jate apni nijeo start korte paren
+
+jobs:
+  run_script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.9'
+
+      - name: Install Library
+        run: pip install requests
+
+      - name: Run Bot
+        run: python bot.py
+
+      - name: Save and Push Data
+        run: |
+          git config --local user.email "bot@github.com"
+          git config --local user.name "AutoBot"
+          git add .
+          git commit -m "Results Updated" || exit 0
+          git push
